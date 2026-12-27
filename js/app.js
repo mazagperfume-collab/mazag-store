@@ -130,6 +130,22 @@
         M.saveProducts(); M.toast('الأسعار اتظبطت لقسم ' + M.catName(cat));
         break;
       }
+      case 'publish': {
+        var pb2 = btn;
+        if (pb2.disabled) break;
+        pb2.disabled = true;
+        var label = pb2.textContent;
+        pb2.textContent = 'بيتنشر…';
+        M.publish().then(function () {
+          M.toast('اتنشر ✓ العملاء هيشوفوا التحديث خلال دقيقة');
+          M.render();
+        }).catch(function (err) {
+          pb2.disabled = false;
+          pb2.textContent = label;
+          M.toast(err && err.message ? err.message : 'النشر فشل');
+        });
+        break;
+      }
       case 'exp-json': {
         M.download('mazag-backup-' + new Date().toISOString().slice(0, 10) + '.json',
           JSON.stringify({ app: 'mazag-store', v: 1, exportedAt: new Date().toISOString(), products: S.products, categories: S.categories, settings: S.settings, orders: S.orders }, null, 2),
@@ -368,8 +384,10 @@
       S.settings.freeShip = Number(fd.get('freeShip')) || 0;
       S.settings.announce = String(fd.get('announce') || '').trim();
       S.settings.pin = String(fd.get('pin') || S.settings.pin).trim();
+      S.local.ghToken = String(fd.get('ghToken') || '').trim();
       M.saveSettings();
-      M.toast('الإعدادات اتحفظت ✓');
+      M.saveLocal();
+      M.toast('الإعدادات اتحفظت ✓ — اضغط نشر عشان العملاء يشوفوها');
       M.render();
       return;
     }
@@ -427,6 +445,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     try { S.admin = sessionStorage.getItem('mz_admin') === '1'; } catch (x) {}
     M.render();
+    M.loadCatalog().then(function (changed) { if (changed) M.render(); });
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
     }
@@ -434,6 +453,7 @@
   if (document.readyState !== 'loading') {
     try { S.admin = sessionStorage.getItem('mz_admin') === '1'; } catch (x) {}
     M.render();
+    M.loadCatalog().then(function (changed) { if (changed) M.render(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
   }
 })();

@@ -13,18 +13,91 @@
     }
   };
 
+  var LOCAL = LS.get('mz_local', null) || { pin: SEED.settings.pin, ghToken: '' };
+  var DIRTY = !!LS.get('mz_dirty', false);
+
   var S = {
     products: LS.get('mz_products', null) || JSON.parse(JSON.stringify(SEED.products)),
     categories: LS.get('mz_categories', null) || JSON.parse(JSON.stringify(SEED.categories)),
     settings: Object.assign({}, SEED.settings, LS.get('mz_settings', {})),
     cart: LS.get('mz_cart', []),
     orders: LS.get('mz_orders', []),
-    admin: false
+    admin: false,
+    local: LOCAL,
+    dirty: DIRTY
   };
+  S.settings.pin = LOCAL.pin || S.settings.pin;
 
-  function saveProducts() { LS.set('mz_products', S.products); }
-  function saveCats() { LS.set('mz_categories', S.categories); }
-  function saveSettings() { LS.set('mz_settings', S.settings); }
+  function setDirty(v) { DIRTY = !!v; S.dirty = DIRTY; LS.set('mz_dirty', DIRTY); }
+  function saveProducts() { LS.set('mz_products', S.products); setDirty(true); }
+  function saveCats() { LS.set('mz_categories', S.categories); setDirty(true); }
+  function saveSettings() { LS.set('mz_settings', S.settings); setDirty(true); }
+  function saveLocal() { LOCAL.pin = S.settings.pin || LOCAL.pin; LS.set('mz_local', LOCAL); S.local = LOCAL; }
+
+  /* ---------- الكتالوج المنشور ---------- */
+  function publicSettings() {
+    var s = S.settings;
+    return { storeName: s.storeName, tagline: s.tagline, phone: s.phone, shipping: s.shipping, freeShip: s.freeShip, announce: s.announce, sizes: s.sizes };
+  }
+  function catalogPayload() {
+    return { v: 1, updatedAt: new Date().toISOString(), products: S.products, categories: S.categories, settings: publicSettings() };
+  }
+  function applyCatalog(c) {
+    if (!c || !c.products || !c.products.length) return false;
+    S.products = c.products;
+    if (c.categories && c.categories.length) S.categories = c.categories;
+    if (c.settings) S.settings = Object.assign({}, S.settings, c.settings);
+    S.settings.pin = LOCAL.pin || S.settings.pin;
+    LS.set('mz_products', S.products);
+    LS.set('mz_categories', S.categories);
+    LS.set('mz_settings', S.settings);
+    return true;
+  }
+  function loadCatalog() {
+    if (DIRTY) return Promise.resolve(false);
+    var cache = LS.get('mz_catalog', null);
+    if (cache) applyCatalog(cache);
+    return fetch('./data/catalog.json?ts=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && j.products && j.products.length) {
+          var changed = JSON.stringify(j.products) !== JSON.stringify(S.products);
+          applyCatalog(j);
+          LS.set('mz_catalog', j);
+          return changed;
+        }
+        return false;
+      })
+      .catch(function () { return false; });
+  }
+  function b64utf8(str) {
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function publish() {
+    var tok = (LOCAL.ghToken || '').trim();
+    if (!tok) return Promise.reject(new Error('محتاج توكن GitHub الأول — حطه في الإعدادات'));
+    var api = 'https://api.github.com/repos/mazagperfume-collab/mazag-store/contents/data/catalog.json';
+    var h = { 'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json' };
+    return fetch(api, { headers: h })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (meta) {
+        var body = { message: 'تحديث كتالوج المتجر', content: b64utf8(JSON.stringify(catalogPayload(), null, 2)), branch: 'main' };
+        if (meta && meta.sha) body.sha = meta.sha;
+        return fetch(api, { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, h), body: JSON.stringify(body) });
+      })
+      .then(function (r) {
+        if (!r.ok) {
+          return r.json().catch(function () { return {}; }).then(function (e) {
+            throw new Error(e.message || ('فشل النشر (' + r.status + ')'));
+          });
+        }
+        setDirty(false);
+        LS.set('mz_catalog', catalogPayload());
+        return true;
+      });
+  }
   function saveCart() { LS.set('mz_cart', S.cart); }
   function saveOrders() { LS.set('mz_orders', S.orders); }
 
@@ -325,7 +398,8 @@
     cartLines: cartLines, cartSubtotal: cartSubtotal, shippingFor: shippingFor, saveCart: saveCart,
     newCode: newCode, orderMessage: orderMessage, waLink: waLink, validPhone: validPhone, normPhone: normPhone,
     parseOrders: parseOrders, saveOrders: saveOrders,
-    saveProducts: saveProducts, saveCats: saveCats, saveSettings: saveSettings,
+    saveProducts: saveProducts, saveCats: saveCats, saveSettings: saveSettings, saveLocal: saveLocal,
+    loadCatalog: loadCatalog, publish: publish, setDirty: setDirty, isDirty: function () { return DIRTY; },
     download: download, toCSV: toCSV, parseCSV: parseCSV,
     route: route, go: go, render: render
   };

@@ -1,5 +1,5 @@
 /* مزاج — service worker (أوفلاين) */
-var CACHE = 'mazag-store-v1';
+var CACHE = 'mazag-store-v2';
 var ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ var ASSETS = [
   './js/admin.js',
   './js/app.js',
   './manifest.webmanifest',
+  './data/catalog.json',
   './icons/icon-192x192.png',
   './icons/icon-512x512.png',
   './icons/apple-touch-icon.png',
@@ -31,6 +32,17 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
+
+  if (url.pathname.indexOf('/data/catalog.json') >= 0) {
+    e.respondWith(
+      fetch(req).then(function (res) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put('./data/catalog.json', copy); });
+        return res;
+      }).catch(function () { return caches.match('./data/catalog.json'); })
+    );
+    return;
+  }
 
   if (req.mode === 'navigate') {
     e.respondWith(

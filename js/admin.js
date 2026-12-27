@@ -44,8 +44,14 @@
     var newCount = orders.filter(function (o) { return o.status === 'new'; }).length;
     var revenue = orders.filter(function (o) { return o.status === 'done'; }).reduce(function (n, o) { return n + o.total; }, 0);
     var pending = orders.filter(function (o) { return o.status !== 'done' && o.status !== 'canceled'; }).reduce(function (n, o) { return n + o.total; }, 0);
+    var dirty = M.isDirty();
     return head('لوحة التحكم', '#/') + subnav('dash') +
       '<main class="wrap">' +
+        '<div class="pubcard' + (dirty ? ' dirty' : '') + '">' +
+          '<div class="pubtxt"><b>' + (dirty ? 'فيه تعديلات مش منشورة' : 'المتجر محدّث للعملاء ✓') + '</b>' +
+          '<span>' + (dirty ? 'التعديلات دي على جهازك بس. اضغط نشر عشان العملاء يشوفوها.' : 'أي تعديل تعمله هنا لازم تنشره.') + '</span></div>' +
+          '<button class="btn gold sm" data-act="publish">نشر</button>' +
+        '</div>' +
         '<div class="stats">' +
           '<div class="stat"><span>طلبات جديدة</span><b>' + newCount + '</b></div>' +
           '<div class="stat"><span>كل الطلبات</span><b>' + orders.length + '</b></div>' +
@@ -250,6 +256,8 @@
         '<div class="field"><label>شحن مجاني فوق (ج.م) — 0 لتعطيله</label><input name="freeShip" type="number" inputmode="decimal" value="' + (Number(st.freeShip) || 0) + '"></div>' +
         '<div class="field"><label>الشريط العلوي</label><input name="announce" value="' + esc(st.announce) + '"></div>' +
         '<div class="field"><label>الرقم السري للوحة التحكم</label><input name="pin" value="' + esc(st.pin) + '" inputmode="numeric"></div>' +
+        '<div class="field"><label>توكن GitHub للنشر</label><input name="ghToken" value="' + esc(S.local.ghToken || '') + '" placeholder="ghp_..." autocomplete="off">' +
+          '<span class="hint">بيتحفظ على الجهاز ده بس ومش بيتنشر. محتاجه مرة واحدة عشان تقدر تنشر تعديلات المنتجات للعملاء.</span></div>' +
         '<div class="field"><label>تسعير سريع لكل قسم</label>' +
           '<div class="bulk">' + S.categories.map(function (c) {
             return '<div class="bulkrow"><span>' + esc(c.name) + '</span>' +
@@ -258,7 +266,11 @@
           '<span class="hint">الغربي: 80 / 250 / 350 / 450 — العود والمسك والورد: 100 / 350 / 450 / 550</span>' +
         '</div>' +
         '<button class="btn gold big block" type="submit">حفظ الإعدادات</button>' +
-      '</form></main>';
+      '</form>' +
+      '<div class="pubcard' + (M.isDirty() ? ' dirty' : '') + '"><div class="pubtxt"><b>' + (M.isDirty() ? 'فيه تعديلات مش منشورة' : 'المتجر محدّث للعملاء ✓') + '</b>' +
+        '<span>بعد الحفظ اضغط نشر عشان التعديلات توصل للعملاء.</span></div>' +
+        '<button class="btn gold sm" data-act="publish">نشر</button></div>' +
+      '</main>';
   });
 
   /* ---------- النسخ الاحتياطي ---------- */
@@ -279,6 +291,9 @@
           '<div class="bcard"><h3>إعادة ضبط</h3><p class="muted small">يرجّع المنتجات والأسعار المبدئية. الطلبات مش بتتمسح.</p>' +
             '<button class="btn ghost block danger" data-act="reset-seed" data-confirm="إرجاع المنتجات المبدئية؟">إرجاع البيانات المبدئية</button></div>' +
         '</div>' +
+        '<div class="pubcard' + (M.isDirty() ? ' dirty' : '') + '"><div class="pubtxt"><b>' + (M.isDirty() ? 'فيه تعديلات مش منشورة' : 'المتجر محدّث للعملاء ✓') + '</b>' +
+          '<span>النشر بيحدّث المنتجات والأسعار وبيانات المتجر اللي العملاء بيشوفوها.</span></div>' +
+          '<button class="btn gold sm" data-act="publish">نشر</button></div>' +
         '<p class="muted small center">البيانات محفوظة على الجهاز ده. اعمل نسخة احتياطية بعد أي تعديل مهم.</p>' +
       '</main>';
   });
